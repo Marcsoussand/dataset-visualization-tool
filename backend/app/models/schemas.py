@@ -14,6 +14,8 @@ class ImageSummary(BaseModel):
     split: str
     preview_caption: str | None = None
     image_url: str
+    outlier_score: float | None = None
+    score: float | None = None
 
 
 class PaginatedImages(BaseModel):
@@ -22,6 +24,23 @@ class PaginatedImages(BaseModel):
     limit: int
     total: int
     total_pages: int
+    mode: str = "browse"
+
+
+class PaginatedSearchResponse(BaseModel):
+    tags: list[str]
+    items: list[ImageSummary]
+    page: int
+    limit: int
+    total: int
+    total_pages: int
+    mode: str = "search"
+
+
+class FiltersResponse(BaseModel):
+    splits: list[str]
+    suggested_keywords: list[str]
+    sort_options: list[str]
 
 
 class ProjectionPoint(BaseModel):
@@ -70,6 +89,12 @@ class OutlierItem(BaseModel):
 
 class OutliersResponse(BaseModel):
     items: list[OutlierItem]
+
+
+class SearchMatchesResponse(BaseModel):
+    tags: list[str]
+    image_ids: list[int]
+    total: int
 
 
 class ProjectionItem(BaseModel):

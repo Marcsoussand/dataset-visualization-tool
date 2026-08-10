@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import math
 import sqlite3
-from typing import Any
+from typing import Any, Literal
 
 from app.db.schema import connect
 from app.config import settings
+
+SortOption = Literal["default", "outlier_desc", "outlier_asc"]
+SplitFilter = Literal["all", "train", "validation", "test"]
 
 
 def image_url(image_id: int) -> str:
@@ -16,8 +19,13 @@ def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
     return dict(row)
 
 
-def count_images(connection: sqlite3.Connection) -> int:
-    return connection.execute("SELECT COUNT(*) FROM images").fetchone()[0]
+def count_images(connection: sqlite3.Connection, split: SplitFilter = "all") -> int:
+    if split == "all":
+        return connection.execute("SELECT COUNT(*) FROM images").fetchone()[0]
+    return connection.execute(
+        "SELECT COUNT(*) FROM images WHERE split = ?",
+        (split,),
+    ).fetchone()[0]
 
 
 def fetch_preview_captions(connection: sqlite3.Connection, image_ids: list[int]) -> dict[int, str]:
@@ -36,32 +44,106 @@ def fetch_preview_captions(connection: sqlite3.Connection, image_ids: list[int])
     return {row["image_id"]: row["text"] for row in rows}
 
 
-def list_images(page: int, limit: int) -> tuple[list[dict[str, Any]], int]:
+def _order_clause(sort: SortOption) -> str:
+    if sort == "outlier_desc":
+        return "outlier_score IS NULL, outlier_score DESC, id ASC"
+    if sort == "outlier_asc":
+        return "outlier_score IS NULL, outlier_score ASC, id ASC"
+    return "id ASC"
+
+
+def _build_summary(row: sqlite3.Row, previews: dict[int, str], score: float | None = None) -> dict[str, Any]:
+    item = _row_to_dict(row)
+    item["preview_caption"] = previews.get(row["id"])
+    item["image_url"] = image_url(row["id"])
+    if score is not None:
+        item["score"] = score
+    return item
+
+
+def list_images(
+    page: int,
+    limit: int,
+    sort: SortOption = "default",
+    split: SplitFilter = "all",
+) -> tuple[list[dict[str, Any]], int]:
     offset = (page - 1) * limit
+    order_clause = _order_clause(sort)
 
     with connect(settings.database_path) as connection:
-        total = count_images(connection)
-        rows = connection.execute(
-            """
-            SELECT id, filename, width, height, split
-            FROM images
-            ORDER BY id
-            LIMIT ? OFFSET ?
-            """,
-            (limit, offset),
-        ).fetchall()
+        total = count_images(connection, split)
+
+        if split == "all":
+            rows = connection.execute(
+                f"""
+                SELECT id, filename, width, height, split, outlier_score
+                FROM images
+                ORDER BY {order_clause}
+                LIMIT ? OFFSET ?
+                """,
+                (limit, offset),
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                f"""
+                SELECT id, filename, width, height, split, outlier_score
+                FROM images
+                WHERE split = ?
+                ORDER BY {order_clause}
+                LIMIT ? OFFSET ?
+                """,
+                (split, limit, offset),
+            ).fetchall()
 
         image_ids = [row["id"] for row in rows]
         previews = fetch_preview_captions(connection, image_ids)
 
-    items = []
-    for row in rows:
-        item = _row_to_dict(row)
-        item["preview_caption"] = previews.get(row["id"])
-        item["image_url"] = image_url(row["id"])
-        items.append(item)
-
+    items = [_build_summary(row, previews) for row in rows]
     return items, total
+
+
+def list_images_by_ids(
+    image_ids: list[int],
+    scores: dict[int, float] | None = None,
+    sort: SortOption = "default",
+    split: SplitFilter = "all",
+) -> list[dict[str, Any]]:
+    if not image_ids:
+        return []
+
+    placeholders = ",".join("?" for _ in image_ids)
+    order_clause = _order_clause(sort)
+
+    with connect(settings.database_path) as connection:
+        query = f"""
+            SELECT id, filename, width, height, split, outlier_score
+            FROM images
+            WHERE id IN ({placeholders})
+        """
+        params: list[Any] = list(image_ids)
+
+        if split != "all":
+            query += " AND split = ?"
+            params.append(split)
+
+        rows = connection.execute(query, params).fetchall()
+        previews = fetch_preview_captions(connection, [row["id"] for row in rows])
+
+    items = [
+        _build_summary(row, previews, scores.get(row["id"]) if scores else None)
+        for row in rows
+    ]
+
+    if scores and sort == "default":
+        items.sort(key=lambda item: scores.get(item["id"], 0.0), reverse=True)
+    elif sort in {"outlier_desc", "outlier_asc"}:
+        reverse = sort == "outlier_desc"
+        items.sort(
+            key=lambda item: (item["outlier_score"] is None, item["outlier_score"] or 0.0),
+            reverse=reverse,
+        )
+
+    return items
 
 
 def get_image(image_id: int) -> dict[str, Any] | None:
@@ -100,58 +182,6 @@ def get_image_file_record(image_id: int) -> dict[str, Any] | None:
             (image_id,),
         ).fetchone()
     return _row_to_dict(row) if row else None
-
-
-def list_outliers(limit: int) -> list[dict[str, Any]]:
-    with connect(settings.database_path) as connection:
-        rows = connection.execute(
-            """
-            SELECT id, filename, width, height, split, outlier_score
-            FROM images
-            WHERE outlier_score IS NOT NULL
-            ORDER BY outlier_score DESC
-            LIMIT ?
-            """,
-            (limit,),
-        ).fetchall()
-
-        image_ids = [row["id"] for row in rows]
-        previews = fetch_preview_captions(connection, image_ids)
-
-    items = []
-    for row in rows:
-        item = _row_to_dict(row)
-        item["preview_caption"] = previews.get(row["id"])
-        item["image_url"] = image_url(row["id"])
-        items.append(item)
-
-    return items
-
-
-def fetch_images_by_ids(image_ids: list[int]) -> dict[int, dict[str, Any]]:
-    if not image_ids:
-        return {}
-
-    placeholders = ",".join("?" for _ in image_ids)
-    with connect(settings.database_path) as connection:
-        rows = connection.execute(
-            f"""
-            SELECT id, filename, width, height, split
-            FROM images
-            WHERE id IN ({placeholders})
-            """,
-            image_ids,
-        ).fetchall()
-        previews = fetch_preview_captions(connection, image_ids)
-
-    return {
-        row["id"]: {
-            **_row_to_dict(row),
-            "preview_caption": previews.get(row["id"]),
-            "image_url": image_url(row["id"]),
-        }
-        for row in rows
-    }
 
 
 def total_pages(total: int, limit: int) -> int:
