@@ -4,6 +4,12 @@ __pycache__/
 .env
 venv/
 .venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
 
 # Local data (often large)
 *.csv
@@ -13,9 +19,18 @@ data/
 # IDE / OS
 .vscode/
 .idea/
+.cursor/
 .DS_Store
 Thumbs.db
 
 # Node
 node_modules/
 dist/
+
+# Logs & temp files
+*.log
+*.tmp
+
+# Planning (local only)
+brainstorm.md
+plan.md
