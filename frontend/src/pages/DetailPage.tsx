@@ -4,9 +4,8 @@ import { getImageDetail, imageSrc } from "../api/client";
 import type { ImageDetail } from "../types/api";
 
 interface DetailLocationState {
-  browsePage?: number;
-  browseLimit?: number;
   imageIds?: number[];
+  exploreParams?: Record<string, string>;
 }
 
 export function DetailPage() {
@@ -72,16 +71,15 @@ export function DetailPage() {
     return <p className="status-message error">{error ?? "Image not found"}</p>;
   }
 
-  const backLink =
-    state.browsePage !== undefined
-      ? `/?page=${state.browsePage}`
-      : "/";
+  const backLink = state.exploreParams
+    ? `/?${new URLSearchParams(state.exploreParams).toString()}`
+    : "/";
 
   return (
     <section className="detail-page">
       <div className="detail-toolbar">
         <Link to={backLink} className="text-link">
-          ← Back to browse
+          ← Back to explore
         </Link>
         <div className="detail-nav">
           {copyFeedback && <span className="copy-feedback">{copyFeedback}</span>}

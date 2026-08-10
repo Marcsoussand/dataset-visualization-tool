@@ -2,7 +2,14 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from app.config import settings
-from app.db.repository import get_image, get_image_file_record, list_images, total_pages
+from app.db.repository import (
+    SplitFilter,
+    SortOption,
+    get_image,
+    get_image_file_record,
+    list_images,
+    total_pages,
+)
 from app.db.schema import get_stats
 from app.models.schemas import (
     CaptionOut,
@@ -36,14 +43,17 @@ def dataset_stats() -> DatasetStats:
 def browse_images(
     page: int = Query(1, ge=1),
     limit: int = Query(24, ge=1, le=100),
+    sort: SortOption = Query("default"),
+    split: SplitFilter = Query("all"),
 ) -> PaginatedImages:
-    items, total = list_images(page, limit)
+    items, total = list_images(page, limit, sort=sort, split=split)
     return PaginatedImages(
         items=[ImageSummary(**item) for item in items],
         page=page,
         limit=limit,
         total=total,
         total_pages=total_pages(total, limit),
+        mode="browse",
     )
 
 

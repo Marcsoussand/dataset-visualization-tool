@@ -10,22 +10,21 @@ Everything runs locally — no cloud services, no paid APIs.
 
 ## Features
 
-### Shipped (Tier 1)
+### Shipped
 
-- **Browse** — paginated image grid with caption previews
+- **Unified Explore page** — browse, semantic search, filters, and map view in one place
+- **Multi-tag search** — combine concepts like `dog` + `beach` (CLIP intersection)
+- **Filters & sorting** — dataset split, long-tail / short-tail ordering, suggested keywords
+- **Advanced pagination** — first, previous, editable page number, next, last
+- **Embedding map (Tier 2)** — interactive UMAP scatter plot with search highlight
 - **Detail view** — full image, all 5 captions, metadata, keyboard navigation (← →)
-- **Semantic search** — CLIP text-to-image search with visible similarity scores
-- **Long-tail view** — images ranked by isolation in embedding space (k-NN distance)
 - **Precomputed index** — embeddings and UMAP coords shipped in `artifacts/` (~16 MB)
 
-### Planned stretch goals (not yet implemented)
+### Planned stretch goal
 
 | Tier | Feature |
 |------|---------|
-| Tier 2 | Interactive UMAP scatter plot with search result highlighting |
-| Tier 3 | Progressive zoom on scatter plot (points → thumbnails) |
-
-These are intentionally deferred to keep Tier 1 polished and complete.
+| Tier 3 | Progressive zoom on scatter plot (points → thumbnails at high zoom) |
 
 ---
 
