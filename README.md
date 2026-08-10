@@ -1,3 +1,3 @@
 # dataset-visualization-tool
 
-Outil de visualisation de datasets.
+Dataset visualization tool.
