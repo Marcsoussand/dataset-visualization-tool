@@ -1,0 +1,6 @@
+{
+  "clip_model_name": "openai/clip-vit-base-patch32",
+  "embedding_dim": 512,
+  "image_count": 8000,
+  "outlier_k_neighbors": 10
+}
