@@ -38,19 +38,23 @@ export function AdvancedPagination({
     <div className="pagination advanced-pagination">
       <button
         type="button"
-        title="First"
+        className="pagination-icon-btn"
+        title="First page"
+        aria-label="First page"
         disabled={page <= 1}
         onClick={() => onPageChange(1)}
       >
-        First
+        «
       </button>
       <button
         type="button"
-        title="Previous"
+        className="pagination-icon-btn"
+        title="Previous page"
+        aria-label="Previous page"
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
       >
-        Previous
+        ‹
       </button>
 
       <label className="page-input-label">
@@ -73,19 +77,23 @@ export function AdvancedPagination({
 
       <button
         type="button"
-        title="Next"
+        className="pagination-icon-btn"
+        title="Next page"
+        aria-label="Next page"
         disabled={page >= totalPages}
         onClick={() => onPageChange(page + 1)}
       >
-        Next
+        ›
       </button>
       <button
         type="button"
-        title="Last"
+        className="pagination-icon-btn"
+        title="Last page"
+        aria-label="Last page"
         disabled={page >= totalPages}
         onClick={() => onPageChange(totalPages)}
       >
-        Last
+        »
       </button>
     </div>
   );

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getImageDetail, imageSrc } from "../api/client";
+import { ImageLightbox } from "../components/ImageLightbox";
+import { SimilarImages } from "../components/SimilarImages";
 import type { ImageDetail } from "../types/api";
 
 interface DetailLocationState {
@@ -19,6 +21,7 @@ export function DetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const imageIds = state.imageIds ?? [];
   const currentIndex = imageIds.indexOf(imageId);
@@ -44,7 +47,14 @@ export function DetailPage() {
   }, [imageId]);
 
   useEffect(() => {
+    setLightboxOpen(false);
+  }, [imageId]);
+
+  useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (lightboxOpen) {
+        return;
+      }
       if (event.key === "ArrowLeft" && previousId !== null) {
         navigate(`/images/${previousId}`, { state });
       }
@@ -55,7 +65,7 @@ export function DetailPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [navigate, nextId, previousId, state]);
+  }, [lightboxOpen, navigate, nextId, previousId, state]);
 
   async function copyText(label: string, value: string) {
     await navigator.clipboard.writeText(value);
@@ -64,7 +74,19 @@ export function DetailPage() {
   }
 
   if (loading) {
-    return <p className="status-message">Loading image details...</p>;
+    return (
+      <div className="detail-skeleton">
+        <div className="skeleton-toolbar shimmer" />
+        <div className="detail-layout">
+          <div className="skeleton-detail-image shimmer" />
+          <div className="skeleton-detail-info">
+            <div className="skeleton-line shimmer" />
+            <div className="skeleton-line shimmer skeleton-line-short" />
+            <div className="skeleton-line shimmer" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (error || !detail) {
@@ -74,6 +96,8 @@ export function DetailPage() {
   const backLink = state.exploreParams
     ? `/?${new URLSearchParams(state.exploreParams).toString()}`
     : "/";
+
+  const imageSource = imageSrc(detail.image_url);
 
   return (
     <section className="detail-page">
@@ -94,7 +118,15 @@ export function DetailPage() {
 
       <div className="detail-layout">
         <div className="detail-image-panel">
-          <img src={imageSrc(detail.image_url)} alt={detail.filename} />
+          <button
+            type="button"
+            className="detail-image-trigger"
+            onClick={() => setLightboxOpen(true)}
+            aria-label="View full size image"
+          >
+            <img src={imageSource} alt={detail.filename} />
+            <span className="detail-image-hint">Click to enlarge</span>
+          </button>
         </div>
 
         <div className="detail-info-panel">
@@ -121,7 +153,9 @@ export function DetailPage() {
             </div>
             <div>
               <dt>Split</dt>
-              <dd>{detail.split}</dd>
+              <dd>
+                <span className={`meta-badge split-badge split-badge--${detail.split}`}>{detail.split}</span>
+              </dd>
             </div>
             {detail.outlier_score !== null && (
               <div>
@@ -157,6 +191,22 @@ export function DetailPage() {
           </ul>
         </div>
       </div>
+
+      <SimilarImages
+        imageId={detail.id}
+        linkState={{
+          imageIds: state.imageIds ?? [],
+          exploreParams: state.exploreParams,
+        }}
+      />
+
+      {lightboxOpen && (
+        <ImageLightbox
+          src={imageSource}
+          alt={detail.filename}
+          onClose={() => setLightboxOpen(false)}
+        />
+      )}
     </section>
   );
 }

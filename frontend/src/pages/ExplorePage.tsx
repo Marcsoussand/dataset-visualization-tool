@@ -8,8 +8,11 @@ import {
 } from "../api/client";
 import { AdvancedPagination } from "../components/AdvancedPagination";
 import { EmbeddingScatter } from "../components/EmbeddingScatter";
+import { EmptyState } from "../components/EmptyState";
+import { ExportButtons } from "../components/ExportButtons";
 import { FilterSidebar } from "../components/FilterSidebar";
 import { ImageCard } from "../components/ImageCard";
+import { ImageGridSkeleton } from "../components/ImageGridSkeleton";
 import { SearchBar } from "../components/SearchBar";
 import type {
   ExploreResponse,
@@ -177,6 +180,10 @@ export function ExplorePage() {
     });
   }
 
+  function clearAllFilters() {
+    updateState({ tags: [], split: "all", sort: "default", page: 1 });
+  }
+
   const linkState = {
     imageIds: data?.items.map((item) => item.id) ?? [],
     exploreParams: buildSearchParams(exploreState),
@@ -186,6 +193,11 @@ export function ExplorePage() {
     exploreState.tags.length > 0
       ? `Search results for ${exploreState.tags.join(" + ")}`
       : "Browse dataset";
+
+  const hasActiveFilters =
+    exploreState.tags.length > 0 ||
+    exploreState.split !== "all" ||
+    exploreState.sort !== "default";
 
   return (
     <section className="explore-page">
@@ -204,7 +216,7 @@ export function ExplorePage() {
           <div className="page-heading explore-heading">
             <div>
               <h2>Explore</h2>
-              <p>{modeLabel}</p>
+              <p className="page-subtitle">{modeLabel}</p>
             </div>
             <div className="view-toggle">
               <button
@@ -231,59 +243,92 @@ export function ExplorePage() {
             onClearTags={() => updateState({ tags: [], page: 1 })}
           />
 
-          {loading && exploreState.view === "grid" && (
-            <p className="status-message">Loading images...</p>
-          )}
-          {error && exploreState.view === "grid" && (
-            <p className="status-message error">{error}</p>
-          )}
-          {mapError && exploreState.view === "map" && (
-            <p className="status-message error">{mapError}</p>
-          )}
+          <div key={exploreState.view} className="explore-viewport">
+            {error && exploreState.view === "grid" && (
+              <p className="status-message error">{error}</p>
+            )}
+            {mapError && exploreState.view === "map" && (
+              <p className="status-message error">{mapError}</p>
+            )}
 
-          {exploreState.view === "map" && !mapError && projectionPoints.length > 0 && (
-            <EmbeddingScatter
-              points={projectionPoints}
-              highlightedIds={new Set(highlightedIds)}
-              linkState={linkState}
-            />
-          )}
+            {loading && exploreState.view === "grid" && <ImageGridSkeleton />}
 
-          {exploreState.view === "grid" && !loading && !error && data && (
-            <>
-              <p className="results-summary">
-                Showing {data.items.length} of {data.total.toLocaleString()} images
-              </p>
-
-              <div className="image-grid">
-                {data.items.map((item) => (
-                  <ImageCard
-                    key={item.id}
-                    id={item.id}
-                    imageUrl={item.image_url}
-                    previewCaption={item.preview_caption}
-                    score={item.score ?? undefined}
-                    meta={[
-                      `${item.width}×${item.height}`,
-                      item.split,
-                      item.outlier_score != null
-                        ? `isolation ${item.outlier_score.toFixed(3)}`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                    linkState={linkState}
-                  />
-                ))}
+            {exploreState.view === "map" && !loading && !error && data && data.total > 0 && (
+              <div className="results-toolbar map-export-toolbar">
+                <p className="results-summary">
+                  {exploreState.tags.length > 0
+                    ? `${data.total.toLocaleString()} search matches in current filters`
+                    : `${data.total.toLocaleString()} images in current filters`}
+                </p>
+                <ExportButtons
+                  sort={exploreState.sort}
+                  split={exploreState.split}
+                  tags={exploreState.tags}
+                  total={data.total}
+                />
               </div>
+            )}
 
-              <AdvancedPagination
-                page={data.page}
-                totalPages={data.total_pages}
-                onPageChange={(page) => updateState({ page })}
+            {exploreState.view === "map" && !mapError && projectionPoints.length > 0 && (
+              <EmbeddingScatter
+                points={projectionPoints}
+                highlightedIds={new Set(highlightedIds)}
+                linkState={linkState}
               />
-            </>
-          )}
+            )}
+
+            {exploreState.view === "grid" && !loading && !error && data && data.items.length === 0 && (
+              <EmptyState
+                title="No images found"
+                description={
+                  exploreState.tags.length > 0
+                    ? `No images match "${exploreState.tags.join(" + ")}". Try fewer tags or different concepts.`
+                    : "No images match the current filters. Try adjusting split or sort options."
+                }
+                actionLabel={hasActiveFilters ? "Clear all filters" : undefined}
+                onAction={hasActiveFilters ? clearAllFilters : undefined}
+              />
+            )}
+
+            {exploreState.view === "grid" && !loading && !error && data && data.items.length > 0 && (
+              <>
+                <div className="results-toolbar">
+                  <p className="results-summary">
+                    Showing {data.items.length} of {data.total.toLocaleString()} images
+                  </p>
+                  <ExportButtons
+                    sort={exploreState.sort}
+                    split={exploreState.split}
+                    tags={exploreState.tags}
+                    total={data.total}
+                  />
+                </div>
+
+                <div className="image-grid">
+                  {data.items.map((item) => (
+                    <ImageCard
+                      key={item.id}
+                      id={item.id}
+                      imageUrl={item.image_url}
+                      previewCaption={item.preview_caption}
+                      width={item.width}
+                      height={item.height}
+                      split={item.split}
+                      outlierScore={item.outlier_score}
+                      score={item.score ?? undefined}
+                      linkState={linkState}
+                    />
+                  ))}
+                </div>
+
+                <AdvancedPagination
+                  page={data.page}
+                  totalPages={data.total_pages}
+                  onPageChange={(page) => updateState({ page })}
+                />
+              </>
+            )}
+          </div>
         </div>
       </div>
     </section>

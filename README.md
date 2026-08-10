@@ -19,7 +19,13 @@ Everything runs locally — no cloud services, no paid APIs.
 - **Embedding map (Tier 2)** — interactive UMAP scatter plot with search highlight
 - **Progressive map zoom (Tier 3)** — points fade into thumbnails as you zoom in
 - **Detail view** — full image, all 5 captions, metadata, keyboard navigation (← →)
+- **Similar images** — k-NN neighbors in CLIP space from the detail page
+- **Export** — download filtered results as CSV or JSON (all matching rows, not just the current page)
+- **Filter tooltips** — explanations for long-tail / short-tail sort and train / val / test splits
+- **Dark mode** — persisted theme toggle in the header
 - **Precomputed index** — embeddings and UMAP coords shipped in `artifacts/` (~16 MB)
+
+All three implementation tiers from the original plan are shipped (browse + search + long-tail, UMAP map, progressive thumbnail zoom).
 
 ---
 
@@ -101,6 +107,8 @@ Open http://localhost:5173
 
 API docs: http://localhost:8000/docs
 
+**Dev note:** `frontend/.env.development` points the app at `http://127.0.0.1:8000/api` directly (avoids Vite proxy issues on some setups). Override with `VITE_API_BASE_URL` if needed.
+
 ---
 
 ## Project structure
@@ -118,8 +126,8 @@ dataset-visualization-tool/
 │       └── build_index.py
 ├── frontend/
 │   └── src/
-│       ├── pages/         # Browse, Detail, Search, Long-tail
-│       ├── components/
+│       ├── pages/         # Explore (unified), Detail
+│       ├── components/    # Search, filters, map, export, etc.
 │       └── api/           # Fetch client
 ├── artifacts/             # Precomputed embeddings + UMAP (committed)
 ├── data/                  # Downloaded images + SQLite (gitignored)
@@ -132,13 +140,17 @@ dataset-visualization-tool/
 
 | Endpoint | Description |
 |----------|-------------|
+| `GET /api/health` | Health check |
 | `GET /api/images/stats` | Dataset counts |
-| `GET /api/images?page&limit` | Paginated browse |
-| `GET /api/images/{id}` | Image detail + captions |
+| `GET /api/images?page&limit&sort&split` | Paginated browse with filters |
+| `GET /api/images/{id}` | Image detail + captions + UMAP coords |
+| `GET /api/images/{id}/similar?limit` | k-NN similar images (CLIP cosine similarity) |
 | `GET /api/images/{id}/file` | JPEG file |
-| `GET /api/search/semantic?q&limit` | CLIP text-to-image search |
-| `GET /api/outliers?limit` | Long-tail images by isolation score |
-| `GET /api/projection` | 2D UMAP coordinates (for future scatter plot) |
+| `GET /api/search/semantic?tags&page&limit&sort&split` | Multi-tag CLIP search (paginated) |
+| `GET /api/search/semantic/matches?tags` | All matching image IDs for map highlight |
+| `GET /api/export/dataset?format=csv\|json&sort&split&tags` | Export filtered dataset rows |
+| `GET /api/projection` | 2D UMAP coordinates |
+| `GET /api/filters` | Splits, sort options, suggested keywords |
 
 ---
 
@@ -197,7 +209,7 @@ cd frontend && npm run build
 | npm install | 1–2 min |
 | Dataset download | 2–5 min |
 | Embedding precompute | **skipped** (artifacts included) |
-| CLIP model load on first search | ~5–10 sec |
+| CLIP preload on backend startup | ~5–15 sec (first request after boot) |
 | **Total cold start** | **~5–10 min** |
 
 ---

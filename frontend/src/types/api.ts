@@ -88,6 +88,13 @@ export interface DatasetStats {
   indexed_images: number;
 }
 
+export interface SimilarImagesResponse {
+  source_image_id: number;
+  items: ImageSummary[];
+}
+
+export type ExportFormat = "csv" | "json";
+
 export interface ExploreState {
   page: number;
   sort: SortOption;
