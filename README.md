@@ -17,14 +17,9 @@ Everything runs locally — no cloud services, no paid APIs.
 - **Filters & sorting** — dataset split, long-tail / short-tail ordering, suggested keywords
 - **Advanced pagination** — first, previous, editable page number, next, last
 - **Embedding map (Tier 2)** — interactive UMAP scatter plot with search highlight
+- **Progressive map zoom (Tier 3)** — points fade into thumbnails as you zoom in
 - **Detail view** — full image, all 5 captions, metadata, keyboard navigation (← →)
 - **Precomputed index** — embeddings and UMAP coords shipped in `artifacts/` (~16 MB)
-
-### Planned stretch goal
-
-| Tier | Feature |
-|------|---------|
-| Tier 3 | Progressive zoom on scatter plot (points → thumbnails at high zoom) |
 
 ---
 
