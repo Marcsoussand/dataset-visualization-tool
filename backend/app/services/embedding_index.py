@@ -69,3 +69,18 @@ class EmbeddingIndex:
             return None
         x_coord, y_coord = self._umap_coords[index]
         return float(x_coord), float(y_coord)
+
+    def get_embedding(self, image_id: int) -> np.ndarray | None:
+        try:
+            index = self._image_ids.index(image_id)
+        except ValueError:
+            return None
+        return self._embeddings[index]
+
+    def similar_images(self, image_id: int, limit: int = 12) -> list[tuple[int, float]]:
+        embedding = self.get_embedding(image_id)
+        if embedding is None:
+            return []
+
+        matches = self.search(embedding, limit=limit + 1)
+        return [(match_id, score) for match_id, score in matches if match_id != image_id][:limit]

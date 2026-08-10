@@ -1,10 +1,12 @@
 import type {
   DatasetStats,
   ExploreResponse,
+  ExportFormat,
   FiltersResponse,
   ImageDetail,
   ProjectionResponse,
   SearchMatchesResponse,
+  SimilarImagesResponse,
   SortOption,
   SplitFilter,
 } from "../types/api";
@@ -90,6 +92,58 @@ export function getSearchMatches(tags: string[], signal?: AbortSignal) {
 
 export function getStats() {
   return request<DatasetStats>("/images/stats");
+}
+
+export function getSimilarImages(imageId: number, limit = 12) {
+  return request<SimilarImagesResponse>(`/images/${imageId}/similar?limit=${limit}`);
+}
+
+export interface ExportDatasetParams {
+  format: ExportFormat;
+  sort: SortOption;
+  split: SplitFilter;
+  tags: string[];
+}
+
+export async function downloadDatasetExport(params: ExportDatasetParams) {
+  const query = new URLSearchParams({
+    format: params.format,
+    sort: params.sort,
+    split: params.split,
+  });
+
+  if (params.tags.length > 0) {
+    query.set("tags", params.tags.join(","));
+  }
+
+  const response = await fetch(`${API_BASE}/export/dataset?${query.toString()}`);
+  if (!response.ok) {
+    let message = `Export failed: ${response.status}`;
+    const contentType = response.headers.get("content-type") ?? "";
+    if (contentType.includes("application/json")) {
+      try {
+        const payload = await response.json();
+        if (typeof payload.detail === "string") {
+          message = payload.detail;
+        }
+      } catch {
+        // Keep default message.
+      }
+    }
+    throw new Error(message);
+  }
+
+  const blob = await response.blob();
+  const filename =
+    response.headers.get("Content-Disposition")?.match(/filename="(.+)"/)?.[1] ??
+    `flickr8k-export.${params.format}`;
+
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(objectUrl);
 }
 
 export function imageSrc(imageUrl: string) {

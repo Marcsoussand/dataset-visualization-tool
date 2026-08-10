@@ -102,6 +102,38 @@ def list_images(
     return items, total
 
 
+def list_all_images(
+    sort: SortOption = "default",
+    split: SplitFilter = "all",
+) -> list[dict[str, Any]]:
+    order_clause = _order_clause(sort)
+
+    with connect(settings.database_path) as connection:
+        if split == "all":
+            rows = connection.execute(
+                f"""
+                SELECT id, filename, width, height, split, outlier_score
+                FROM images
+                ORDER BY {order_clause}
+                """
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                f"""
+                SELECT id, filename, width, height, split, outlier_score
+                FROM images
+                WHERE split = ?
+                ORDER BY {order_clause}
+                """,
+                (split,),
+            ).fetchall()
+
+        image_ids = [row["id"] for row in rows]
+        previews = fetch_preview_captions(connection, image_ids)
+
+    return [_build_summary(row, previews) for row in rows]
+
+
 def list_images_by_ids(
     image_ids: list[int],
     scores: dict[int, float] | None = None,

@@ -7,6 +7,24 @@ interface SearchBarProps {
   onClearTags: () => void;
 }
 
+function SearchIcon() {
+  return (
+    <svg
+      className="search-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </svg>
+  );
+}
+
 export function SearchBar({ tags, onAddTag, onRemoveTag, onClearTags }: SearchBarProps) {
   const [inputValue, setInputValue] = useState("");
 
@@ -33,20 +51,26 @@ export function SearchBar({ tags, onAddTag, onRemoveTag, onClearTags }: SearchBa
   return (
     <div className="search-panel">
       <form className="search-form" onSubmit={handleSubmit}>
-        <input
-          type="text"
-          value={inputValue}
-          onChange={(event) => setInputValue(event.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder='Add a concept, e.g. "dog" then "beach"'
-        />
-        <button type="submit">Add</button>
+        <div className="search-input-wrapper">
+          <SearchIcon />
+          <input
+            type="text"
+            value={inputValue}
+            onChange={(event) => setInputValue(event.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder='Add a concept, e.g. "dog" then "beach"'
+          />
+        </div>
+        <button type="submit" className="btn-primary">
+          Add
+        </button>
         {tags.length > 0 && (
           <button type="button" className="secondary-button" onClick={onClearTags}>
             Clear
           </button>
         )}
       </form>
+      <p className="search-hint">Press Enter to add · Backspace to remove the last tag</p>
 
       {tags.length > 0 && (
         <div className="tag-list">

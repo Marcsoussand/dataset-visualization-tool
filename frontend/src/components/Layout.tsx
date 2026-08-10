@@ -24,7 +24,7 @@ export function Layout() {
           </div>
           <div className="header-actions">
             {stats && (
-              <p className="stats-line">
+              <p className="stats-line stats-pill">
                 {stats.images.toLocaleString()} images ·{" "}
                 {stats.captions.toLocaleString()} captions ·{" "}
                 {stats.indexed_images.toLocaleString()} indexed

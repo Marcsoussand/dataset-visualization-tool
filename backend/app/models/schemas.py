@@ -112,3 +112,8 @@ class DatasetStats(BaseModel):
     images: int
     captions: int
     indexed_images: int = Field(description="Number of images with precomputed embeddings")
+
+
+class SimilarImagesResponse(BaseModel):
+    source_image_id: int
+    items: list[ImageSummary]

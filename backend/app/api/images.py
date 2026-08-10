@@ -8,6 +8,7 @@ from app.db.repository import (
     get_image,
     get_image_file_record,
     list_images,
+    list_images_by_ids,
     total_pages,
 )
 from app.db.schema import get_stats
@@ -18,6 +19,7 @@ from app.models.schemas import (
     ImageSummary,
     PaginatedImages,
     ProjectionPoint,
+    SimilarImagesResponse,
 )
 from app.services.index_loader import get_embedding_index
 
@@ -54,6 +56,34 @@ def browse_images(
         total=total,
         total_pages=total_pages(total, limit),
         mode="browse",
+    )
+
+
+@router.get("/{image_id}/similar", response_model=SimilarImagesResponse)
+def similar_images(
+    image_id: int,
+    limit: int = Query(12, ge=1, le=48),
+) -> SimilarImagesResponse:
+    record = get_image(image_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Image not found")
+
+    try:
+        index = get_embedding_index()
+        matches = index.similar_images(image_id, limit=limit)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
+    if not matches:
+        return SimilarImagesResponse(source_image_id=image_id, items=[])
+
+    scores = dict(matches)
+    items = list_images_by_ids([match_id for match_id, _ in matches], scores=scores, sort="default")
+    items.sort(key=lambda item: scores.get(item["id"], 0.0), reverse=True)
+
+    return SimilarImagesResponse(
+        source_image_id=image_id,
+        items=[ImageSummary(**item) for item in items],
     )
 
 
