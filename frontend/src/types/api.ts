@@ -76,6 +76,21 @@ export interface ProjectionResponse {
 
 export type ViewMode = "grid" | "map";
 
+export interface MapViewTransform {
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+export const DEFAULT_MAP_TRANSFORM: MapViewTransform = {
+  scale: 1,
+  offsetX: 0,
+  offsetY: 0,
+};
+
+export const MIN_MAP_SCALE = 0.5;
+export const MAX_MAP_SCALE = 200;
+
 export interface FiltersResponse {
   splits: string[];
   suggested_keywords: string[];

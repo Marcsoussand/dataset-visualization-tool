@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   exploreDataset,
   getFilters,
   getProjection,
-  getSearchMatches,
+  getFilterMatches,
 } from "../api/client";
 import { AdvancedPagination } from "../components/AdvancedPagination";
 import { EmbeddingScatter } from "../components/EmbeddingScatter";
@@ -18,11 +18,13 @@ import type {
   ExploreResponse,
   ExploreState,
   FiltersResponse,
+  MapViewTransform,
   ProjectionItem,
   SortOption,
   SplitFilter,
   ViewMode,
 } from "../types/api";
+import { DEFAULT_MAP_TRANSFORM, MAX_MAP_SCALE, MIN_MAP_SCALE } from "../types/api";
 
 const PAGE_SIZE = 24;
 
@@ -55,7 +57,38 @@ function parseView(raw: string | null): ViewMode {
   return raw === "map" ? "map" : "grid";
 }
 
-function buildSearchParams(state: ExploreState & { view: ViewMode }) {
+function parseMapTransform(searchParams: URLSearchParams): MapViewTransform {
+  const scale = Number(searchParams.get("ms") ?? "1");
+  const offsetX = Number(searchParams.get("mx") ?? "0");
+  const offsetY = Number(searchParams.get("my") ?? "0");
+
+  if (!Number.isFinite(scale) || !Number.isFinite(offsetX) || !Number.isFinite(offsetY)) {
+    return DEFAULT_MAP_TRANSFORM;
+  }
+
+  return {
+    scale: Math.min(Math.max(scale, MIN_MAP_SCALE), MAX_MAP_SCALE),
+    offsetX,
+    offsetY,
+  };
+}
+
+function parseMapFilteredOnly(
+  searchParams: URLSearchParams,
+  tags: string[],
+  split: SplitFilter,
+): boolean {
+  const hasMapFilter = tags.length > 0 || split !== "all";
+  return hasMapFilter && searchParams.get("mf") === "1";
+}
+
+function hasMapFilter(tags: string[], split: SplitFilter): boolean {
+  return tags.length > 0 || split !== "all";
+}
+
+function buildSearchParams(
+  state: ExploreState & { view: ViewMode; mapTransform: MapViewTransform; mapFilteredOnly?: boolean },
+) {
   const params: Record<string, string> = {
     page: String(state.page),
     sort: state.sort,
@@ -64,6 +97,17 @@ function buildSearchParams(state: ExploreState & { view: ViewMode }) {
   };
   if (state.tags.length > 0) {
     params.tags = state.tags.join(",");
+  }
+  if (state.view === "map") {
+    const { scale, offsetX, offsetY } = state.mapTransform;
+    if (scale !== 1 || offsetX !== 0 || offsetY !== 0) {
+      params.ms = scale.toFixed(2);
+      params.mx = String(Math.round(offsetX));
+      params.my = String(Math.round(offsetY));
+    }
+    if (state.mapFilteredOnly && hasMapFilter(state.tags, state.split)) {
+      params.mf = "1";
+    }
   }
   return params;
 }
@@ -79,13 +123,18 @@ export function ExplorePage() {
   const [loading, setLoading] = useState(true);
 
   const exploreState = useMemo(
-    () => ({
-      page: Math.max(1, Number(searchParams.get("page") ?? "1")),
-      sort: parseSort(searchParams.get("sort")),
-      split: parseSplit(searchParams.get("split")),
-      tags: parseTags(searchParams.get("tags")),
-      view: parseView(searchParams.get("view")),
-    }),
+    () => {
+      const tags = parseTags(searchParams.get("tags"));
+      return {
+        page: Math.max(1, Number(searchParams.get("page") ?? "1")),
+        sort: parseSort(searchParams.get("sort")),
+        split: parseSplit(searchParams.get("split")),
+        tags,
+        view: parseView(searchParams.get("view")),
+        mapTransform: parseMapTransform(searchParams),
+        mapFilteredOnly: parseMapFilteredOnly(searchParams, tags, parseSplit(searchParams.get("split"))),
+      };
+    },
     [searchParams],
   );
 
@@ -140,31 +189,74 @@ export function ExplorePage() {
   }, [exploreState.view]);
 
   useEffect(() => {
-    if (exploreState.tags.length === 0) {
+    if (!hasMapFilter(exploreState.tags, exploreState.split)) {
       setHighlightedIds([]);
       return;
     }
 
     const controller = new AbortController();
-    getSearchMatches(exploreState.tags, controller.signal)
+    getFilterMatches(exploreState.tags, exploreState.split, controller.signal)
       .then((response) => setHighlightedIds(response.image_ids))
       .catch(() => setHighlightedIds([]));
 
     return () => controller.abort();
-  }, [exploreState.tags]);
+  }, [exploreState.tags, exploreState.split]);
 
-  function updateState(partial: Partial<ExploreState & { view: ViewMode }>) {
+  function updateState(
+    partial: Partial<
+      ExploreState & { view: ViewMode; mapTransform: MapViewTransform; mapFilteredOnly: boolean }
+    >,
+  ) {
     const shouldResetPage =
       partial.page === undefined &&
       (partial.tags !== undefined || partial.sort !== undefined || partial.split !== undefined);
 
+    const nextTags = partial.tags ?? exploreState.tags;
+    const nextSplit = partial.split ?? exploreState.split;
     const nextState = {
       ...exploreState,
       ...partial,
       page: shouldResetPage ? 1 : (partial.page ?? exploreState.page),
+      mapTransform: partial.mapTransform ?? exploreState.mapTransform,
+      mapFilteredOnly: hasMapFilter(nextTags, nextSplit)
+        ? (partial.mapFilteredOnly ?? exploreState.mapFilteredOnly)
+        : false,
     };
     setSearchParams(buildSearchParams(nextState));
   }
+
+  const commitMapTransform = useCallback(
+    (mapTransform: MapViewTransform) => {
+      setSearchParams(buildSearchParams({ ...exploreState, mapTransform }), { replace: true });
+    },
+    [exploreState, setSearchParams],
+  );
+
+  const buildLinkState = useCallback(
+    (mapTransform: MapViewTransform = exploreState.mapTransform) => ({
+      imageIds: data?.items.map((item) => item.id) ?? [],
+      exploreParams: buildSearchParams({ ...exploreState, mapTransform }),
+    }),
+    [data?.items, exploreState],
+  );
+
+  const linkState = buildLinkState();
+
+  const highlightedIdSet = useMemo(() => new Set(highlightedIds), [highlightedIds]);
+
+  const mapFilterActive = hasMapFilter(exploreState.tags, exploreState.split);
+
+  const mapPoints = useMemo(() => {
+    if (!exploreState.mapFilteredOnly || !mapFilterActive) {
+      return projectionPoints;
+    }
+    return projectionPoints.filter((point) => highlightedIdSet.has(point.image_id));
+  }, [
+    exploreState.mapFilteredOnly,
+    highlightedIdSet,
+    mapFilterActive,
+    projectionPoints,
+  ]);
 
   function handleAddTag(tag: string) {
     if (exploreState.tags.includes(tag)) {
@@ -183,11 +275,6 @@ export function ExplorePage() {
   function clearAllFilters() {
     updateState({ tags: [], split: "all", sort: "default", page: 1 });
   }
-
-  const linkState = {
-    imageIds: data?.items.map((item) => item.id) ?? [],
-    exploreParams: buildSearchParams(exploreState),
-  };
 
   const modeLabel =
     exploreState.tags.length > 0
@@ -271,9 +358,15 @@ export function ExplorePage() {
 
             {exploreState.view === "map" && !mapError && projectionPoints.length > 0 && (
               <EmbeddingScatter
-                points={projectionPoints}
-                highlightedIds={new Set(highlightedIds)}
-                linkState={linkState}
+                points={mapPoints}
+                highlightedIds={highlightedIdSet}
+                buildLinkState={buildLinkState}
+                transform={exploreState.mapTransform}
+                onTransformCommit={commitMapTransform}
+                showOnlyFiltered={exploreState.mapFilteredOnly}
+                onShowOnlyFilteredChange={(value) => updateState({ mapFilteredOnly: value })}
+                hasMapFilter={mapFilterActive}
+                filteredMatchCount={highlightedIds.length}
               />
             )}
 
