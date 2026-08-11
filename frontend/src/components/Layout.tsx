@@ -1,12 +1,15 @@
 import { Outlet } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { getStats } from "../api/client";
+import { BackendStatusBanner } from "./BackendStatusBanner";
+import { useBackendHealth } from "../hooks/useBackendHealth";
 import { useTheme } from "../hooks/useTheme";
 import type { DatasetStats } from "../types/api";
 
 export function Layout() {
   const { theme, toggleTheme } = useTheme();
   const [stats, setStats] = useState<DatasetStats | null>(null);
+  const { isBackendDown } = useBackendHealth();
 
   useEffect(() => {
     getStats()
@@ -51,6 +54,7 @@ export function Layout() {
           </div>
         </div>
       </header>
+      <BackendStatusBanner visible={isBackendDown} />
       <main className="app-main">
         <Outlet />
       </main>

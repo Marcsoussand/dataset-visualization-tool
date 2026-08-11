@@ -47,6 +47,25 @@ async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+export async function checkBackendHealth(signal?: AbortSignal): Promise<boolean> {
+  try {
+    const response = await fetch(`${API_BASE}/health`, { signal });
+    if (!response.ok) {
+      return false;
+    }
+
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.includes("application/json")) {
+      return false;
+    }
+
+    const payload = (await response.json()) as { status?: string };
+    return payload.status === "ok";
+  } catch {
+    return false;
+  }
+}
+
 export interface ExploreParams {
   page: number;
   limit: number;
