@@ -10,24 +10,34 @@ Everything runs locally - no cloud services, no paid APIs.
 
 ## Features
 
-### Shipped
+### Search & browse
 
-- **Unified Explore page** - browse, semantic search, filters, and map view in one place
-- **Multi-tag search** - combine concepts like `dog` + `beach` (CLIP intersection)
+- **Semantic multi-tag search** - combine concepts like `dog` + `beach` via CLIP text-to-image retrieval
 - **Filters & sorting** - dataset split, long-tail / short-tail ordering, suggested keywords
+- **Unified Explore page** - grid and map views, search, and filters in one workflow
 - **Advanced pagination** - first, previous, editable page number, next, last
-- **Embedding map (Tier 2)** - interactive UMAP scatter plot with filter-aware highlight (tags + split)
-- **Progressive map zoom (Tier 3)** - full point cloud at overview; thumbnails from 2x up to **200x** deep zoom
-- **Map UX** - pan/zoom state persisted in URL; hovered thumbnail brought to front; **Filtered only** toggle aligned with Explore filters
-- **Detail view** - full image, all 5 captions, metadata, lightbox, keyboard navigation (left / right)
-- **Similar images** - k-NN neighbors in CLIP space from the detail page
-- **Export** - download filtered results as CSV or JSON (all matching rows, not just the current page)
-- **Filter tooltips** - explanations for long-tail / short-tail sort and train / val / test splits
-- **Dark mode** - persisted theme toggle in the header
-- **Resilience** - global React error boundary (recover without full reload) + backend health banner when the API is down
-- **Precomputed index** - embeddings and UMAP coords shipped in `artifacts/` (~16 MB)
 
-All three implementation tiers from the original plan are shipped (browse + search + long-tail, UMAP map, progressive thumbnail zoom).
+### Image inspection
+
+- **Detail view** - full image, lightbox, all 5 captions, metadata, keyboard navigation (left / right)
+- **Similar images** - k-NN neighbors in CLIP space from the detail page
+
+### Embedding map
+
+- **UMAP scatter plot** - full-dataset layout with filter-aware highlight (tags + split)
+- **Progressive zoom** - point cloud at overview; thumbnails from 2x up to **200x** in dense regions
+- **Map controls** - pan/zoom persisted in URL, hovered thumbnail brought to front, **Filtered only** toggle aligned with Explore
+
+### Export & researcher tools
+
+- **CSV / JSON export** - download all rows matching current filters, not just the current page
+- **Filter tooltips** - inline explanations for long-tail / short-tail sort and train / val / test splits
+
+### UX & reliability
+
+- **Dark mode** - persisted theme toggle in the header
+- **Error recovery** - global React error boundary + backend health banner when the API is down
+- **Fast setup** - precomputed CLIP embeddings and UMAP coords in `artifacts/` (~16 MB)
 
 ### Screenshots
 
@@ -115,7 +125,7 @@ uvicorn app.main:app --reload --port 8000
 npm run dev
 ```
 
-Open http://localhost:5173
+Open http://localhost:5173 (or http://localhost:5174 / http://localhost:5175 if other Vite apps are already running on 5173)
 
 API docs: http://localhost:8000/docs
 
@@ -225,9 +235,3 @@ cd frontend && npm run build
 | Embedding precompute | **skipped** (artifacts included) |
 | CLIP preload on backend startup | ~5-15 sec (first request after boot) |
 | **Total cold start** | **~5-10 min** |
-
----
-
-## License
-
-Add a license file if you plan to open-source this repository.
