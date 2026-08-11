@@ -4,7 +4,7 @@ A local web app for exploring the [Flickr8k](https://huggingface.co/datasets/jxi
 
 Built as a compact demo of an **AI search and edge-case discovery workflow**: natural-language retrieval, transparent similarity scores, and outlier detection over a vision-language embedding space.
 
-Everything runs locally — no cloud services, no paid APIs.
+Everything runs locally - no cloud services, no paid APIs.
 
 ---
 
@@ -12,20 +12,32 @@ Everything runs locally — no cloud services, no paid APIs.
 
 ### Shipped
 
-- **Unified Explore page** — browse, semantic search, filters, and map view in one place
-- **Multi-tag search** — combine concepts like `dog` + `beach` (CLIP intersection)
-- **Filters & sorting** — dataset split, long-tail / short-tail ordering, suggested keywords
-- **Advanced pagination** — first, previous, editable page number, next, last
-- **Embedding map (Tier 2)** — interactive UMAP scatter plot with search highlight
-- **Progressive map zoom (Tier 3)** — points fade into thumbnails as you zoom in
-- **Detail view** — full image, all 5 captions, metadata, keyboard navigation (← →)
-- **Similar images** — k-NN neighbors in CLIP space from the detail page
-- **Export** — download filtered results as CSV or JSON (all matching rows, not just the current page)
-- **Filter tooltips** — explanations for long-tail / short-tail sort and train / val / test splits
-- **Dark mode** — persisted theme toggle in the header
-- **Precomputed index** — embeddings and UMAP coords shipped in `artifacts/` (~16 MB)
+- **Unified Explore page** - browse, semantic search, filters, and map view in one place
+- **Multi-tag search** - combine concepts like `dog` + `beach` (CLIP intersection)
+- **Filters & sorting** - dataset split, long-tail / short-tail ordering, suggested keywords
+- **Advanced pagination** - first, previous, editable page number, next, last
+- **Embedding map (Tier 2)** - interactive UMAP scatter plot with filter-aware highlight (tags + split)
+- **Progressive map zoom (Tier 3)** - full point cloud at overview; thumbnails from 2x up to **200x** deep zoom
+- **Map UX** - pan/zoom state persisted in URL; hovered thumbnail brought to front; **Filtered only** toggle aligned with Explore filters
+- **Detail view** - full image, all 5 captions, metadata, lightbox, keyboard navigation (left / right)
+- **Similar images** - k-NN neighbors in CLIP space from the detail page
+- **Export** - download filtered results as CSV or JSON (all matching rows, not just the current page)
+- **Filter tooltips** - explanations for long-tail / short-tail sort and train / val / test splits
+- **Dark mode** - persisted theme toggle in the header
+- **Resilience** - global React error boundary (recover without full reload) + backend health banner when the API is down
+- **Precomputed index** - embeddings and UMAP coords shipped in `artifacts/` (~16 MB)
 
 All three implementation tiers from the original plan are shipped (browse + search + long-tail, UMAP map, progressive thumbnail zoom).
+
+### Screenshots
+
+| Explore grid | Semantic search |
+|---|---|
+| ![Explore grid](docs/screenshots/explore-grid.png) | ![Explore search](docs/screenshots/explore-search.png) |
+
+| Embedding map | Detail + similar images |
+|---|---|
+| ![Explore map](docs/screenshots/explore-map.png) | ![Detail similar](docs/screenshots/detail-similar.png) |
 
 ---
 
@@ -69,7 +81,7 @@ From `backend/` with your virtual environment active:
 python scripts/download_data.py
 ```
 
-This downloads Flickr8k from HuggingFace into `data/images/` and populates `data/dataset.db` (~8000 images, ~40 000 captions). Expect **2–5 minutes** depending on your connection.
+This downloads Flickr8k from HuggingFace into `data/images/` and populates `data/dataset.db` (~8000 images, ~40 000 captions). Expect **2-5 minutes** depending on your connection.
 
 Quick smoke test with a subset:
 
@@ -87,17 +99,17 @@ To rebuild locally:
 python scripts/build_index.py --force
 ```
 
-This encodes all images with CLIP, computes outlier scores, and runs UMAP. On CPU, expect **5–15 minutes** for the full dataset. Use `--limit 100` for a faster test.
+This encodes all images with CLIP, computes outlier scores, and runs UMAP. On CPU, expect **5-15 minutes** for the full dataset. Use `--limit 100` for a faster test.
 
 ### 4. Run the application
 
-**Terminal 1 — backend** (from `backend/`):
+**Terminal 1 - backend** (from `backend/`):
 
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
 
-**Terminal 2 — frontend** (from `frontend/`):
+**Terminal 2 - frontend** (from `frontend/`):
 
 ```bash
 npm run dev
@@ -140,17 +152,19 @@ dataset-visualization-tool/
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /api/health` | Health check |
+| `GET /api/health` | Health check (used by the frontend backend-status banner) |
 | `GET /api/images/stats` | Dataset counts |
 | `GET /api/images?page&limit&sort&split` | Paginated browse with filters |
 | `GET /api/images/{id}` | Image detail + captions + UMAP coords |
 | `GET /api/images/{id}/similar?limit` | k-NN similar images (CLIP cosine similarity) |
 | `GET /api/images/{id}/file` | JPEG file |
 | `GET /api/search/semantic?tags&page&limit&sort&split` | Multi-tag CLIP search (paginated) |
-| `GET /api/search/semantic/matches?tags` | All matching image IDs for map highlight |
+| `GET /api/search/semantic/matches?tags&split` | All matching image IDs for map highlight / Filtered only |
 | `GET /api/export/dataset?format=csv\|json&sort&split&tags` | Export filtered dataset rows |
 | `GET /api/projection` | 2D UMAP coordinates |
 | `GET /api/filters` | Splits, sort options, suggested keywords |
+
+**Map filter note:** sort affects grid ordering only. Map highlight and **Filtered only** follow **tags + split**, matching the Explore result set.
 
 ---
 
@@ -168,7 +182,7 @@ dataset-visualization-tool/
 
 **Why ship precomputed embeddings?** Avoids making evaluation depend on ML compute time on an unknown machine. First launch is dominated by pip install and image download, not encoding 8000 images.
 
-**Outlier score:** Mean cosine distance to k=10 nearest neighbors in CLIP embedding space. Higher score → more isolated → potential long-tail case.
+**Outlier score:** Mean cosine distance to k=10 nearest neighbors in CLIP embedding space. Higher score means more isolated - a potential long-tail case.
 
 **Why SQLite?** Zero infrastructure, single file, sufficient for 8000 rows. FTS or vector DB would be the next step at scale.
 
@@ -205,12 +219,12 @@ cd frontend && npm run build
 
 | Step | Time |
 |------|------|
-| pip install (includes PyTorch) | 1–3 min |
-| npm install | 1–2 min |
-| Dataset download | 2–5 min |
+| pip install (includes PyTorch) | 1-3 min |
+| npm install | 1-2 min |
+| Dataset download | 2-5 min |
 | Embedding precompute | **skipped** (artifacts included) |
-| CLIP preload on backend startup | ~5–15 sec (first request after boot) |
-| **Total cold start** | **~5–10 min** |
+| CLIP preload on backend startup | ~5-15 sec (first request after boot) |
+| **Total cold start** | **~5-10 min** |
 
 ---
 
