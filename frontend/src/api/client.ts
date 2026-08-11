@@ -85,9 +85,17 @@ export function getProjection(signal?: AbortSignal) {
   return request<ProjectionResponse>("/projection", signal);
 }
 
-export function getSearchMatches(tags: string[], signal?: AbortSignal) {
-  const query = new URLSearchParams({ tags: tags.join(",") });
+export function getFilterMatches(tags: string[], split: SplitFilter, signal?: AbortSignal) {
+  const query = new URLSearchParams({ split });
+  if (tags.length > 0) {
+    query.set("tags", tags.join(","));
+  }
   return request<SearchMatchesResponse>(`/search/semantic/matches?${query.toString()}`, signal);
+}
+
+/** @deprecated Use getFilterMatches */
+export function getSearchMatches(tags: string[], signal?: AbortSignal) {
+  return getFilterMatches(tags, "all", signal);
 }
 
 export function getStats() {

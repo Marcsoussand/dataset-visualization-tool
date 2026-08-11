@@ -134,6 +134,36 @@ def list_all_images(
     return [_build_summary(row, previews) for row in rows]
 
 
+def list_image_ids(split: SplitFilter = "all") -> list[int]:
+    with connect(settings.database_path) as connection:
+        if split == "all":
+            rows = connection.execute("SELECT id FROM images ORDER BY id ASC").fetchall()
+        else:
+            rows = connection.execute(
+                "SELECT id FROM images WHERE split = ? ORDER BY id ASC",
+                (split,),
+            ).fetchall()
+    return [row["id"] for row in rows]
+
+
+def filter_image_ids_by_split(image_ids: list[int], split: SplitFilter) -> list[int]:
+    if split == "all" or not image_ids:
+        return image_ids
+
+    placeholders = ",".join("?" for _ in image_ids)
+    with connect(settings.database_path) as connection:
+        rows = connection.execute(
+            f"""
+            SELECT id
+            FROM images
+            WHERE id IN ({placeholders}) AND split = ?
+            ORDER BY id ASC
+            """,
+            [*image_ids, split],
+        ).fetchall()
+    return [row["id"] for row in rows]
+
+
 def list_images_by_ids(
     image_ids: list[int],
     scores: dict[int, float] | None = None,
